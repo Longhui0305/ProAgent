@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI产品PRD生成Agent</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'Microsoft YaHei', sans-serif;
+            background-color: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            padding: 40px 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 12px;
+            margin-bottom: 40px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            font-size: 3rem;
+            margin-bottom: 12px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+
+        .subtitle {
+            font-size: 1.3rem;
+            opacity: 0.95;
+            font-weight: 400;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 50px;
+            align-items: start;
+        }
+
+        @media (max-width: 968px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .input-section, .output-section {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .input-section:hover, .output-section:hover {
+            box-shadow: 0 16px 56px rgba(0, 0, 0, 0.12);
+            transform: translateY(-2px);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #4a5568;
+        }
+
+        .required {
+            color: #e53e3e;
+        }
+
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 16px 20px;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 16px;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            font-family: inherit;
+            background-color: #fafbfc;
+        }
+
+        input[type="text"]:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 5px rgba(102, 126, 234, 0.12);
+            background-color: #ffffff;
+        }
+
+        textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        .hint {
+            font-size: 14px;
+            color: #718096;
+            margin-top: 10px;
+            font-style: italic;
+            line-height: 1.6;
+            padding: 12px 16px;
+            background: linear-gradient(135deg, #f7fafc 0%, #f1f5f9 100%);
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 20px;
+            margin-top: 40px;
+        }
+
+        button {
+            padding: 16px 32px;
+            border: none;
+            border-radius: 12px;
+            font-size: 17px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            flex: 1;
+            letter-spacing: 0.03em;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        button:hover::before {
+            left: 100%;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #e2e8f0;
+            color: #4a5568;
+        }
+
+        .btn-secondary:hover {
+            background: #cbd5e0;
+        }
+
+        .btn-success {
+            background: #48bb78;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #38a169;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 80px;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border-radius: 20px;
+            box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.04);
+        }
+
+        .loading-container {
+            position: relative;
+            display: inline-block;
+        }
+
+        .spinner {
+            border: 4px solid #e2e8f0;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            color: #4a5568;
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .loading-subtext {
+            color: #718096;
+            font-size: 14px;
+        }
+
+        .prd-result {
+            display: none;
+        }
+
+        .prd-module {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 28px;
+            margin-bottom: 28px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .prd-module::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 5px;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .prd-module:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        .prd-module h3 {
+            color: #2d3748;
+            margin-bottom: 16px;
+            font-size: 1.4rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+        }
+
+        .prd-module h3::before {
+            content: '▶';
+            margin-right: 10px;
+            color: #667eea;
+            font-size: 0.9rem;
+        }
+
+        .prd-module p, .prd-module li {
+            color: #4a5568;
+            margin-bottom: 10px;
+            line-height: 1.8;
+        }
+
+        .prd-module ul {
+            margin-left: 24px;
+        }
+
+        .highlight {
+            background: linear-gradient(120deg, #fef3c7 0%, #fde68a 100%);
+            padding: 4px 8px;
+            border-radius: 8px;
+            font-weight: 700;
+            color: #92400e;
+            box-shadow: 0 3px 6px rgba(242, 183, 5, 0.25);
+            border: 1px solid rgba(251, 191, 36, 0.2);
+        }
+
+        .output-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .output-header h2 {
+            color: #2d3748;
+        }
+
+        #copyBtn {
+            display: none;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 100px 24px;
+            color: #a0aec0;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border-radius: 20px;
+            border: 2px dashed #e2e8f0;
+            box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.04);
+        }
+
+        .empty-state svg {
+            width: 140px;
+            height: 140px;
+            margin-bottom: 28px;
+            opacity: 0.7;
+            filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.12));
+        }
+
+        .empty-state p {
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+            color: #718096;
+            font-weight: 500;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 40px;
+            right: 40px;
+            background: #2d3748;
+            color: white;
+            padding: 18px 28px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            transform: translateY(100px) scale(0.95);
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            z-index: 1000;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AI产品PRD生成Agent</h1>
+            <p class="subtitle">轻松生成专业AI产品需求文档，3分钟搞定产品经理工作</p>
+        </header>
+
+        <div class="main-content">
+            <section class="input-section">
+                <h2>产品信息输入</h2>
+                <form id="prdForm">
+                    <div class="form-group">
+                        <label for="productName">AI产品名称 <span class="required">*</span></label>
+                        <input type="text" id="productName" required placeholder="例如：AI客服对话Agent">
+                        <p class="hint">示例：AI文本摘要工具、AI简历优化助手</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="coreFeatures">核心功能需求 <span class="required">*</span></label>
+                        <textarea id="coreFeatures" required placeholder="描述产品的核心功能..."></textarea>
+                        <p class="hint">示例：支持用户输入咨询问题，AI自动生成精准回复；支持多轮对话，记忆上下文；支持对话记录导出</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="targetUsers">目标用户 <span class="required">*</span></label>
+                        <input type="text" id="targetUsers" required placeholder="描述产品的目标用户群体...">
+                        <p class="hint">示例：企业客服部门、互联网产品团队、个人求职者</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="additionalNotes">补充说明</label>
+                        <textarea id="additionalNotes" placeholder="可选，补充其他需求信息..."></textarea>
+                        <p class="hint">示例：需适配大模型选型（如豆包、ChatGPT）；支持自定义回复话术；需满足数据隐私合规要求</p>
+                    </div>
+
+                    <div class="button-group">
+                        <button type="submit" class="btn-primary">生成PRD</button>
+                        <button type="button" class="btn-secondary" id="clearBtn">清空内容</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="output-section" id="outputSection">
+                <div class="empty-state" id="emptyState">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <p>填写产品信息后，点击"生成PRD"</p>
+                    <p>系统将自动生成专业的AI产品需求文档</p>
+                </div>
+
+                <div class="loading" id="loading">
+                    <div class="loading-container">
+                        <div class="spinner"></div>
+                        <p class="loading-text">AI正在为你生成专业PRD...</p>
+                        <p class="loading-subtext">正在拆解需求，构建产品框架</p>
+                    </div>
+                </div>
+
+                <div class="prd-result" id="prdResult">
+                    <div class="output-header">
+                        <h2>生成的PRD文档</h2>
+                        <button type="button" class="btn-success" id="copyBtn">复制PRD</button>
+                    </div>
+                    <div id="prdContent"></div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // PRD生成逻辑
+        function generatePRD(data) {
+            const { productName, coreFeatures, targetUsers, additionalNotes } = data;
+
+            // 生成规范的产品名称
+            const formattedName = productName.includes('AI') ? productName : `AI${productName}`;
+            const versionedName = `${formattedName} V1.0`;
+
+            // 生成产品定位
+            const productPositioning = generateProductPositioning(productName);
+
+            // 拆解目标用户
+            const targetUserAnalysis = generateTargetUserAnalysis(targetUsers);
+
+            // 拆解核心功能
+            const coreFunctionModules = generateCoreFunctionModules(coreFeatures);
+
+            // 生成交互流程
+            const interactionFlow = generateInteractionFlow(productName);
+
+            // AI相关要求
+            const aiRequirements = generateAIRequirements(productName, additionalNotes);
+
+            // 非功能需求
+            const nonFunctionalRequirements = generateNonFunctionalRequirements(productName);
+
+            // 迭代计划
+            const iterationPlan = generateIterationPlan(productName);
+
+            return `
+                <div class="prd-module">
+                    <h3>产品名称</h3>
+                    <p>${versionedName}</p>
+                </div>
+
+                <div class="prd-module">
+                    <h3>产品定位</h3>
+                    <p>${productPositioning}</p>
+                </div>
+
+                <div class="prd-module">
+                    <h3>目标用户</h3>
+                    <ul>
+                        ${targetUserAnalysis.map(user => `<li>${user}</li>`).join('')}
+                    </ul>
+                </div>
+
+                <div class="prd-module">
+                    <h3>核心功能模块</h3>
+                    <ul>
+                        ${coreFunctionModules.map(feature => `<li>${feature}</li>`).join('')}
+                    </ul>
+                </div>
+
+                <div class="prd-module">
+                    <h3>交互流程</h3>
+                    <p>${interactionFlow}</p>
+                </div>
+
+                <div class="prd-module">
+                    <h3>AI相关要求</h3>
+                    <p>${aiRequirements}</p>
+                </div>
+
+                <div class="prd-module">
+                    <h3>非功能需求</h3>
+                    <ul>
+                        ${nonFunctionalRequirements.map(req => `<li>${req}</li>`).join('')}
+                    </ul>
+                </div>
+
+                <div class="prd-module">
+                    <h3>迭代计划</h3>
+                    <p>${iterationPlan}</p>
+                </div>
+            `;
+        }
+
+        // 生成产品定位
+        function generateProductPositioning(productName) {
+            const positioningMap = {
+                '客服': '基于大模型的轻量化客服Agent，解决企业客服响应慢、人力成本高的问题，无需复杂部署，开箱即用',
+                '摘要': '智能文本摘要工具，利用大模型技术快速提取文本核心内容，帮助用户高效获取信息要点',
+                '简历': 'AI简历优化助手，基于大语言模型技术，智能优化简历内容，提升求职竞争力',
+                '对话': '多模态AI对话系统，支持文本、语音等多种交互方式，提供智能对话体验',
+                '写作': 'AI写作助手，帮助用户快速生成高质量文案内容，提升工作效率'
+            };
+
+            const basePositioning = positioningMap[Object.keys(positioningMap).find(key => productName.includes(key))] ||
+                                   '创新AI产品，利用先进的大语言模型技术，为用户提供智能化服务解决方案';
+
+            return `轻量化AI产品工具，专注于${productName}场景。${basePositioning}。产品以用户体验为核心，注重易用性和实用性，旨在降低AI技术使用门槛。`;
+        }
+
+        // 生成目标用户分析
+        function generateTargetUserAnalysis(targetUsers) {
+            const userMap = {
+                '企业': [
+                    '企业客服主管：关注效率与成本控制，需要快速部署的客服解决方案',
+                    '一线客服人员：关注操作便捷性，需要智能辅助提升工作效率',
+                    'IT运维人员：关注系统稳定性与可扩展性，需要易于维护的技术架构'
+                ],
+                '个人': [
+                    '求职者：关注简历质量，需要专业指导提升求职成功率',
+                    '学生：关注学习效率，需要智能辅助完成学习任务',
+                    '自由职业者：关注工作效率，需要AI工具提升产出质量'
+                ],
+                '团队': [
+                    '产品经理：关注需求管理，需要快速生成产品文档',
+                    '开发团队：关注技术实现，需要清晰的开发指导',
+                    '运营团队：关注用户增长，需要数据分析支持'
+                ]
+            };
+
+            let users = [];
+            if (targetUsers.includes('企业')) users = users.concat(userMap['企业']);
+            if (targetUsers.includes('个人')) users = users.concat(userMap['个人']);
+            if (targetUsers.includes('团队')) users = users.concat(userMap['团队']);
+
+            if (users.length === 0) {
+                users = [
+                    '核心用户群体：主要使用产品功能的直接用户',
+                    '次要用户群体：受产品影响的相关人员',
+                    '决策用户群体：负责产品选型与采购的管理层'
+                ];
+            }
+
+            return users;
+        }
+
+        // 生成核心功能模块
+        function generateCoreFunctionModules(coreFeatures) {
+            // 根据输入的关键词识别功能类型
+            const functionKeywords = {
+                '对话': ['对话功能：支持多轮上下文记忆，保持对话连贯性', '智能回复：基于大模型生成精准、自然的回复内容', '对话管理：支持对话历史查看、回溯和导出'],
+                '摘要': ['文本分析：自动识别文档关键信息，提取核心要点', '摘要生成：支持不同粒度的摘要输出（简要、标准、详细）', '批量处理：支持多个文档同时处理，提高效率'],
+                '简历': ['简历分析：智能分析简历内容，识别优势与不足', '优化建议：提供针对性优化方案，提升简历质量', '模板推荐：根据目标岗位推荐合适的简历模板'],
+                '用户': ['用户管理：支持用户注册、登录和个人信息管理', '权限控制：基于角色的访问控制，确保数据安全', '个性化：根据用户偏好提供定制化服务'],
+                '数据': ['数据收集：自动化收集用户行为数据，产品优化依据', '数据分析：提供数据洞察，支持决策制定', '数据导出：支持多种格式的数据导出功能']
+            };
+
+            let modules = [];
+
+            // 根据输入识别相关功能
+            Object.keys(functionKeywords).forEach(key => {
+                if (coreFeatures.includes(key)) {
+                    modules = modules.concat(functionKeywords[key]);
+                }
+            });
+
+            // 默认功能模块
+            if (modules.length === 0) {
+                modules = [
+                    '核心功能：基于用户输入，提供智能化服务',
+                    '管理功能：支持用户管理和数据统计分析',
+                    '扩展功能：预留接口支持功能扩展和集成'
+                ];
+            }
+
+            return modules;
+        }
+
+        // 生成交互流程
+        function generateInteractionFlow(productName) {
+            const flows = {
+                '客服': '用户输入问题 → AI Agent接收需求 → 大模型处理语义理解 → 生成回复 → 用户可追问/评价 → 系统记录对话历史 → 支持导出完整记录',
+                '摘要': '用户上传/输入文本 → 系统分析文本结构 → 提取关键信息 → 生成摘要 → 用户确认/调整 → 最终导出摘要结果',
+                '简历': '用户上传简历 → AI分析内容 → 识别优化点 → 生成优化建议 → 用户确认修改 → 生成优化后简历 → 支持导出和分享'
+            };
+
+            const defaultFlow = '用户输入需求 → AI Agent处理 → 生成结果 → 用户确认/调整 → 完成任务';
+
+            return flows[Object.keys(flows).find(key => productName.includes(key))] || defaultFlow;
+        }
+
+        // 生成AI相关要求
+        function generateAIRequirements(productName, additionalNotes) {
+            let requirements = [
+                '<span class="highlight">大模型选型</span>：优先选用国内主流大模型（如豆包企业版、通义千问），兼顾响应速度与成本控制',
+                '<span class="highlight">Agent逻辑</span>：采用基于规则的Agent框架，结合大模型能力，确保输出的准确性和可控性',
+                '<span class="highlight">数据安全</span>：用户对话数据本地存储，不泄露敏感信息，支持数据脱敏处理'
+            ];
+
+            if (additionalNotes) {
+                if (additionalNotes.includes('隐私')) {
+                    requirements.push('<span class="highlight">隐私保护</span>：符合《个人信息保护法》要求，支持数据加密传输和存储');
+                }
+                if (additionalNotes.includes('多模型')) {
+                    requirements.push('<span class="highlight">多模型支持</span>：支持切换不同大模型接口，灵活适配业务需求');
+                }
+                if (additionalNotes.includes('自定义')) {
+                    requirements.push('<span class="highlight">自定义能力</span>：支持用户自定义回复话术和工作流，提升产品适配性');
+                }
+            }
+
+            return requirements.join('<br>');
+        }
+
+        // 生成非功能需求
+        function generateNonFunctionalRequirements(productName) {
+            return [
+                '<span class="highlight">响应速度</span>：AI回复响应时间≤1秒，页面加载时间≤2秒',
+                '<span class="highlight">兼容性</span>：支持Chrome、Edge、Firefox等主流浏览器，适配移动端访问',
+                '<span class="highlight">可扩展性</span>：采用模块化设计，支持功能扩展和多模型接入',
+                '<span class="highlight">稳定性</span>：系统可用性≥99.5%，支持高并发场景，保障服务稳定',
+                '<span class="highlight">易用性</span>：界面简洁直观，操作流程清晰，零学习成本'
+            ];
+        }
+
+        // 生成迭代计划
+        function generateIterationPlan(productName) {
+            const plans = {
+                '客服': [
+                    'V1.0：完成核心对话功能与PRD生成',
+                    'V1.1：新增自定义话术与数据导出功能',
+                    'V1.2：接入多模型切换与知识库问答'
+                ],
+                '摘要': [
+                    'V1.0：基础文本摘要功能实现',
+                    'V1.1：支持多格式文档导入与批量处理',
+                    'V1.2：新增摘要质量评估与优化建议'
+                ],
+                '简历': [
+                    'V1.0：简历分析与基础优化功能',
+                    'V1.1：支持岗位匹配与简历模板库',
+                    'V1.2：AI面试模拟与求职指导'
+                ]
+            };
+
+            const defaultPlan = [
+                'V1.0：完成核心功能与PRD生成',
+                'V1.1：优化用户体验，增强产品功能',
+                'V1.2：拓展市场，支持更多场景'
+            ];
+
+            const versionPlan = plans[Object.keys(plans).find(key => productName.includes(key))] || defaultPlan;
+
+            return versionPlan.join('<br>');
+        }
+
+        // 显示提示信息
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // 复制PRD到剪贴板
+        async function copyPRD() {
+            const prdContent = document.getElementById('prdContent').innerText;
+
+            try {
+                await navigator.clipboard.writeText(prdContent);
+                showCopySuccessToast();
+            } catch (err) {
+                // 备用方案
+                const textArea = document.createElement('textarea');
+                textArea.value = prdContent;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+                showCopySuccessToast();
+            }
+        }
+
+        // 显示复制成功提示
+        function showCopySuccessToast() {
+            const toast = document.getElementById('toast');
+            toast.textContent = '✓ 复制成功';
+            toast.classList.add('show');
+
+            // 添加成功动画
+            toast.style.background = '#48bb78';
+            toast.style.transform = 'translateY(0) scale(1)';
+
+            setTimeout(() => {
+                toast.style.transform = 'translateY(0) scale(0.95)';
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                    toast.style.background = '#2d3748';
+                }, 100);
+            }, 2000);
+        }
+
+        // 事件监听
+        document.getElementById('prdForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            // 获取表单数据
+            const formData = {
+                productName: document.getElementById('productName').value.trim(),
+                coreFeatures: document.getElementById('coreFeatures').value.trim(),
+                targetUsers: document.getElementById('targetUsers').value.trim(),
+                additionalNotes: document.getElementById('additionalNotes').value.trim()
+            };
+
+            // 验证必填项
+            if (!formData.productName || !formData.coreFeatures || !formData.targetUsers) {
+                showToast('请填写所有必填项！');
+                return;
+            }
+
+            // 显示加载状态
+            document.getElementById('emptyState').style.display = 'none';
+            document.getElementById('prdResult').style.display = 'none';
+            document.getElementById('loading').style.display = 'block';
+
+            // 模拟生成过程
+            await new Promise(resolve => setTimeout(resolve, 3000));
+
+            // 生成PRD
+            const prdHTML = generatePRD(formData);
+
+            // 显示结果
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('prdContent').innerHTML = prdHTML;
+            document.getElementById('prdResult').style.display = 'block';
+            document.getElementById('copyBtn').style.display = 'block';
+
+            // 延迟后滚动到结果区，确保动画完成
+            setTimeout(() => {
+                const resultSection = document.getElementById('outputSection');
+                const resultElement = document.getElementById('prdResult');
+                const offset = 20;
+                const elementPosition = resultElement.getBoundingClientRect().top;
+                const offsetPosition = elementPosition + window.pageYOffset - offset;
+
+                window.scrollTo({
+                    top: offsetPosition,
+                    behavior: 'smooth'
+                });
+            }, 100);
+
+            showToast('PRD文档生成成功！');
+        });
+
+        // 清空内容
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            document.getElementById('prdForm').reset();
+            document.getElementById('emptyState').style.display = 'block';
+            document.getElementById('prdResult').style.display = 'none';
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('copyBtn').style.display = 'none';
+
+            // 滚动到顶部
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        // 复制PRD
+        document.getElementById('copyBtn').addEventListener('click', copyPRD);
+
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            // 添加输入框动画效果
+            const inputs = document.querySelectorAll('input, textarea');
+            inputs.forEach(input => {
+                input.addEventListener('focus', function() {
+                    this.parentElement.style.transform = 'translateY(-4px)';
+                    this.parentElement.style.boxShadow = '0 12px 24px rgba(102, 126, 234, 0.15)';
+                });
+                input.addEventListener('blur', function() {
+                    this.parentElement.style.transform = 'translateY(0)';
+                    this.parentElement.style.boxShadow = 'none';
+                });
+            });
+        });
+    </script>
+</body>
+</html>
